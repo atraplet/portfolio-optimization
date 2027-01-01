@@ -1,33 +1,30 @@
+// SPDX-FileCopyrightText: Uster Metrics GmbH
+// SPDX-License-Identifier: Apache-2.0
 package com.ustermetrics.portfoliooptimization;
 
+import static com.ustermetrics.clarabel4j.Status.SOLVED;
+
 import com.ustermetrics.clarabel4j.*;
+import java.util.Arrays;
+import java.util.List;
 import lombok.val;
 import org.ejml.data.DMatrixSparseCSC;
 import org.ejml.dense.row.factory.DecompositionFactory_DDRM;
 import org.ejml.ops.DConvertMatrixStruct;
 import org.ejml.simple.SimpleMatrix;
 
-import java.util.Arrays;
-import java.util.List;
-
-import static com.ustermetrics.clarabel4j.Status.SOLVED;
-
 public class Clarabel4j {
 
     /**
-     * Solve a Markowitz portfolio optimization problem with
-     * <a href="https://github.com/atraplet/clarabel4j">clarabel4j</a>.
+     * Solve a Markowitz portfolio optimization problem with <a
+     * href="https://github.com/atraplet/clarabel4j">clarabel4j</a>.
      */
     public static void main(String[] args) {
         // Define portfolio optimization problem
-        val mu = new SimpleMatrix(new double[]{0.05, 0.09, 0.07, 0.06});
+        val mu = new SimpleMatrix(new double[] {0.05, 0.09, 0.07, 0.06});
         val sigma = new SimpleMatrix(
-                4, 4, true,
-                0.0016, 0.0006, 0.0008, -0.0004,
-                0.0006, 0.0225, 0.0015, -0.0015,
-                0.0008, 0.0015, 0.0025, -0.001,
-                -0.0004, -0.0015, -0.001, 0.01
-        );
+                4, 4, true, 0.0016, 0.0006, 0.0008, -0.0004, 0.0006, 0.0225, 0.0015, -0.0015, 0.0008, 0.0015, 0.0025,
+                -0.001, -0.0004, -0.0015, -0.001, 0.01);
         val sigmaLimit = 0.06;
 
         // Problem dimension
@@ -40,13 +37,11 @@ public class Clarabel4j {
         val upTriMat = SimpleMatrix.wrap(chol.getT(null)).transpose();
 
         // Define second-order cone program
-        val qMat = mu.negative()
-                .concatRows(new SimpleMatrix(1, 1));
+        val qMat = mu.negative().concatRows(new SimpleMatrix(1, 1));
         System.out.println("\nqMat");
         qMat.print();
 
-        val aMatZeroCone = SimpleMatrix.ones(1, n - 1)
-                .concatColumns(new SimpleMatrix(1, 1));
+        val aMatZeroCone = SimpleMatrix.ones(1, n - 1).concatColumns(new SimpleMatrix(1, 1));
         val aMatNonNeg = SimpleMatrix.identity(n - 1)
                 .negative()
                 .concatColumns(new SimpleMatrix(n - 1, 1))
@@ -73,13 +68,14 @@ public class Clarabel4j {
         // Create model
         try (val model = new Model()) {
             // Create and set parameters
-            val parameters = Parameters.builder()
-                    .verbose(true)
-                    .build();
+            val parameters = Parameters.builder().verbose(true).build();
             model.setParameters(parameters);
 
             // Set up model
-            model.setup(qMat.getDDRM().data, convert(aSpMat), bMat.getDDRM().data,
+            model.setup(
+                    qMat.getDDRM().data,
+                    convert(aSpMat),
+                    bMat.getDDRM().data,
                     List.of(new ZeroCone(1), new NonnegativeCone(n), new SecondOrderCone(n)));
 
             // Optimize model
@@ -89,16 +85,15 @@ public class Clarabel4j {
             }
 
             // Get solution
-            val xMat = new SimpleMatrix(model.x())
-                    .extractMatrix(0, n - 1, 0, 1);
+            val xMat = new SimpleMatrix(model.x()).extractMatrix(0, n - 1, 0, 1);
             System.out.println("xMat");
             xMat.print();
         }
     }
 
     private static Matrix convert(DMatrixSparseCSC matrix) {
-        return new Matrix(matrix.getNumRows(), matrix.getNumCols(), getColIdx(matrix), getNzRows(matrix),
-                getNzValues(matrix));
+        return new Matrix(
+                matrix.getNumRows(), matrix.getNumCols(), getColIdx(matrix), getNzRows(matrix), getNzValues(matrix));
     }
 
     private static double[] getNzValues(DMatrixSparseCSC matrix) {
@@ -126,5 +121,4 @@ public class Clarabel4j {
     private static long[] toLongArray(int[] arr) {
         return Arrays.stream(arr).asLongStream().toArray();
     }
-
 }
